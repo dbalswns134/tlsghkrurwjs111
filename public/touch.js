@@ -13,7 +13,7 @@ body.fight #bar>span{display:none}
 .tc.on{background:#4ad9}
 </style>`);
 const menu=el('<button class="tm">☰</button>');
-menu.onclick=()=>{menu.blur();if(window.NETBOX!==undefined){if(confirm('방에서 나갈까요?'))toSel()}else document.body.classList.toggle('menu')};
+menu.onclick=()=>{menu.blur();if(window.ONLINE){if(S==='over'&&confirm('다시 대전할까요?'))return NETAGAIN();if(confirm('방에서 나갈까요?'))toSel()}else document.body.classList.toggle('menu')};
 const full=el('<button class="b">⛶ 전체화면</button>',$('bar'));full.onclick=()=>{const d=document.documentElement;d.requestFullscreen&&d.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})};
 if($('comboPanel'))$('bar').appendChild($('comboPanel'));
 // 키 입력 (최소 80ms 유지)
@@ -26,7 +26,7 @@ function ctl(label,size,pos,start,move,end){const e=el(`<div class="tc">${label}
  let id=null;e.onpointerdown=v=>{v.preventDefault();if(id!==null)return;id=v.pointerId;e.setPointerCapture(id);e.classList.add('on');start(v,e)};
  e.onpointermove=v=>{if(v.pointerId===id&&move)move(v,e)};
  e.onpointerup=e.onpointercancel=e.onlostpointercapture=v=>{if(v.pointerId!==id)return;id=null;e.classList.remove('on');end(e)};
- e.oncontextmenu=v=>v.preventDefault();ctr.push(e)}
+ e.oncontextmenu=v=>v.preventDefault();ctr.push(e);return e}
 const stick=(v,e)=>{const r=e.getBoundingClientRect(),x=(v.clientX-r.x)/r.width*2-1,y=(v.clientY-r.y)/r.height*2-1;
  [['KeyA',x<-.3],['KeyD',x>.3],['KeyW',y<-.35],['KeyS',y>.6&&Math.abs(x)<.5]].forEach(([c,on])=>on?down(c):rel(c));
  e.firstChild.style.transform=`translate(${Math.max(-1,Math.min(1,x))*100}%,${Math.max(-1,Math.min(1,y))*100}%)`};
@@ -35,21 +35,26 @@ ctl('<i style="width:30%;height:30%;border-radius:50%;background:#4cf"></i>',34,
 let jt=0,y0=0;const jab=()=>{clearTimeout(jt);jt=0;down('KeyJ')};
 ctl('👊',24,[['right',2],['bottom',3]],v=>{y0=v.clientY;if(stickOn&&!held.KeyW)jt=setTimeout(jab,90);else jt=setTimeout(jab,50)},
  (v,e)=>{if(y0-v.clientY>e.offsetHeight*.25){down('KeyW');if(jt)jab()}},()=>{if(jt)jab();up('KeyJ');if(!stickOn)rel('KeyW')});
-[['⏫',18,3,30,'Space'],['궁',14,24,40,'Semicolon'],['K',15,28,3,'KeyK'],['L',14,27,21,'KeyL'],['대시',12,45,3,'ShiftLeft']].forEach(([l,s,r,b,c])=>ctl(l,s,[['right',r],['bottom',b]],()=>down(c),null,()=>up(c)));
+const btn={};[['⏫',18,3,30,'Space'],['궁',14,24,40,'Semicolon'],['K',15,28,3,'KeyK'],['L',14,27,21,'KeyL'],['대시',12,45,3,'ShiftLeft']].forEach(([l,s,r,b,c])=>btn[c]=ctl(l,s,[['right',r],['bottom',b]],()=>down(c),null,()=>up(c)));
 addEventListener('pointerdown',()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}},true);
-// 캐릭터 화면 위치 (0~1 비율)
-window.boxes=()=>{const c=window._CM;return S==='sel'||!c?[]:fs.filter(f=>f.hp>0).map(f=>[c.z*(f.x-28-c.x0)/W,((H-H*c.z)/2+c.z*(f.y-70))/H,c.z*56/W,c.z*70/H])};
-const fit=(x,y,w,h,top)=>{const cw=Math.min(w,h*16/9),ch=cw*9/16;return{x:x+(w-cw)/2,y:top?y:y+(h-ch)/2,w:cw,h:ch}};
-let until=0;
-setInterval(()=>{const v=document.querySelector('video'),guest=v&&v.style.display!=='none',on=guest||S!=='sel',vw=innerWidth,vh=innerHeight,u=Math.min(vh,vw*.6)/100,port=vh>vw;
+// 화면 고정: 위치·크기가 게임 중에 바뀌지 않음
+if(touch)camUpdate=()=>{const z=W/WW;return{z,vw:WW,x0:0,y0:H-H/z}};
+if(touch){const d0=draw;draw=function(){const s=shake;shake=0;d0();shake=s}}
+addEventListener('pointerup',()=>{const d=document.documentElement;if(touch&&S!=='sel'&&!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})});
+// 스킬 쿨은 버튼 아이콘에 표시
+const peak={};
+function cool(code,name,left,id){const e=btn[code],k=id+code;if(left>0)peak[k]=Math.max(peak[k]||0,left);else peak[k]=0;
+ e.textContent=left>0?left.toFixed(1):name;e.style.fontSize=name.length>3&&!(left>0)?'calc(var(--u)*3)':'';e.style.textAlign='center';
+ e.style.background=left>0?`conic-gradient(#000c ${left/peak[k]*360}deg,#10182866 0)`:''}
+setInterval(()=>{const on=S!=='sel',vw=innerWidth,vh=innerHeight,u=Math.min(vh,vw*.6)/100,port=vh>vw;
  document.body.classList.toggle('fight',on);if(!on)document.body.classList.remove('menu');
  document.documentElement.style.setProperty('--u',u+'px');
  ctr.forEach(e=>e.style.display=on&&touch?'flex':'none');menu.style.display=on?'block':'none';if(!on)return;
- let r=fit(0,0,vw,vh,touch&&port);
- if(touch&&!port){const hit=(guest?window.NETBOX||[]:boxes()).some(([x,y,w,h])=>{const a=r.x+x*r.w,b=r.y+y*r.h;return ctr.some(e=>{const q=e.getBoundingClientRect();return a<q.right&&a+w*r.w>q.left&&b<q.bottom&&b+h*r.h>q.top})});
-  if(hit)until=Date.now()+2000;if(Date.now()<until)r=fit(38*u,0,vw-96*u,vh,true)}
- const t=guest?v:$('cv');Object.assign(t.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'});
- menu.style.left=r.x+r.w/2-17+'px';menu.style.top=r.y+r.h*.18+'px';
- if(!guest&&S==='over'&&touch)document.body.classList.add('menu')},100);
+ const w=Math.min(vw,vh*16/9),h=w*9/16,x=(vw-w)/2,y=touch&&port?0:(vh-h)/2;
+ Object.assign($('cv').style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+ menu.style.left=x+w/2-17+'px';menu.style.top=y+h*.18+'px';
+ const f=fs[window.ME||0];if(touch&&f){const c=f.c,id=c.n;cool('KeyK',c.K.n,f.cd[0],id);cool('KeyL',c.L.n,f.cd[1],id);cool('ShiftLeft','대시',f.dcd,id);
+  const g_=Math.min(1,f.ug/UGN(f)),e=btn.Semicolon;e.textContent=g_>=1?'궁!':Math.floor(g_*100)+'%';e.style.background=g_>=1?'#c9a227cc':`conic-gradient(#c9a22799 ${g_*360}deg,#10182866 0)`}
+ if(!window.ONLINE&&S==='over'&&touch)document.body.classList.add('menu')},100);
 addEventListener('visibilitychange',()=>Object.keys(held).forEach(c=>up(c)));
 })();

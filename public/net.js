@@ -1,12 +1,8 @@
-// 온라인 멀티: 판정은 방장만, 참가자는 입력 전송 + 화면 수신
+// 온라인 멀티: 모두가 같은 게임을 직접 실행하고 입력만 주고받음 (락스텝)
 (()=>{
 const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]},SLOT=[0,2,1,3];
-let ws,me=-1,max=2,stream,peers={},hostPc,dc,chain=Promise.resolve(),playing=false;
-window.NETK={};
-// 게임 소리를 스피커와 동시에 전송용 트랙으로도 보냄
-const conn=AudioNode.prototype.connect,taps=new WeakMap();
-const tap=c=>{let t=taps.get(c);if(!t){t=c.createMediaStreamDestination();taps.set(c,t)}return t};
-AudioNode.prototype.connect=function(to,...a){const r=conn.call(this,to,...a);if(to===this.context.destination&&this.context instanceof AudioContext)conn.call(this,tap(this.context));return r};
+let ws,me=-1,max=2,peers={},hostPc,dc,chain=Promise.resolve(),playing=false;
+window.NETK={};window.ME=0;window.ONLINE=false;
 const box=document.createElement('div');
 box.style.cssText='position:fixed;inset:0;z-index:9999;background:#10122e;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px';
 document.body.appendChild(box);
@@ -25,44 +21,84 @@ function connect(t){const code=q('#ncode').value.trim(),m=+q('#nmax').value;if(!
  s.onclose=()=>{if(s!==ws)return;if(me<0)msg('서버 연결 실패');else if(!playing)quit('서버 연결이 끊겼습니다')}}
 async function on(d){
  if(d.t==='err')return msg(d.m);
- if(d.t==='ok'){me=d.id;if(me)window.NETBOX=[];max=d.max;lobby(d.code)}
+ if(d.t==='ok'){me=d.id;max=d.max;lobby(d.code)}
  if(d.t==='closed')quit('방장이 나갔습니다');
  if(d.t==='peer')await offer(d.id);
  if(d.t==='left')drop(d.id);
  if(d.t==='sig'){if(me===0){const p=peers[d.from];if(p)await signal(p.pc,d.d,d.from)}else{if(!hostPc)guestPc();await signal(hostPc,d.d,0)}}}
-function lobby(code){box.innerHTML=`<h2>방 코드 ${code} (${max===4?'2v2':'1v1'})</h2>
-<label>내 캐릭터 <select id="nch">${C.map((c,i)=>`<option value="${i}">${c.n}</option>`).join('')}</select></label>
-<div id="nmsg">${me?'방장이 시작하기를 기다리는 중':'참가자를 기다리는 중 (빈자리는 AI)'}</div>
-<div>${me?'':'<button class="b" id="ngo">게임 시작</button> '}<button class="b" id="nx">나가기</button></div>
-<small>${max===4?(SLOT[me]<2?'아군팀':'적군팀'):''} · 이동 A/D, 점프 Space, 공격 J, 스킬 K/L/;</small>`;
- q('#nx').onclick=()=>quit();q('#nch').onchange=sendChar;if(!me)q('#ngo').onclick=go}
-const sendChar=()=>{const e=q('#nch');if(dc&&dc.readyState==='open'&&e)dc.send(JSON.stringify({ch:+e.value}))};
+// 대기실: 봇전/연습장의 캐릭터 선택창을 그대로 사용
+function lobby(code){const cs=$('charSel');
+ box.style.justifyContent='flex-start';box.style.overflow='auto';
+ box.innerHTML=`<div id="nwrap" style="width:min(94%,760px);margin:auto;padding:12px 0">
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><b style="font-size:18px">방 코드 ${code} (${max===4?'2v2 · '+(SLOT[me]<2?'아군팀':'적군팀'):'1v1'})</b>
+<span>${me?'':'<button class="b" id="ngo">게임 시작</button> '}<button class="b" id="nx">나가기</button></span></div>
+<div id="nmsg" style="color:#ffc857;margin:6px 0">${me?'방장이 시작하기를 기다리는 중':'참가자를 기다리는 중 (빈자리는 AI)'}</div></div>`;
+ q('#nwrap').appendChild(cs);cs.style.display='block';$('rnd').style.display=$('backMode').style.display='none';
+ q('#nx').onclick=()=>quit();if(!me)q('#ngo').onclick=go;showPick();setInterval(readPick,200)}
+function showPick(){$('st').textContent=`내 캐릭터: ${C[myCh].n} (눌러서 바꾸기)`}
+// 선택창에서 강조된 카드를 내 캐릭터로 (시생 카드는 아래 버튼으로 박진만 전환)
+function readPick(){const cards=[...$('gr').children],i=cards.findIndex(c=>c.style.borderColor);if(i<0||playing)return;
+ let n=C[i].n;if(n==='시생'&&cards[i].textContent.includes('박진만'))n='박진만';
+ const k=C.findIndex(c=>c.n===n);if(k>=0&&k!==myCh){myCh=k;showPick();sendChar()}}
+const choose0=choose;choose=i=>{if(me<0)return choose0(i);readPick()};
+const sendChar=()=>{if(dc&&dc.readyState==='open')dc.send(JSON.stringify({ch:myCh}))};
 async function signal(pc,d,to){if(d.c)return pc.addIceCandidate(d.c);await pc.setRemoteDescription(d.sdp);
  if(d.sdp.type==='offer'){await pc.setLocalDescription(await pc.createAnswer());tx({t:'sig',to,d:{sdp:pc.localDescription}})}}
 function mkPc(to){const pc=new RTCPeerConnection(ICE);pc.onicecandidate=e=>e.candidate&&tx({t:'sig',to,d:{c:e.candidate}});
  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'){if(me)quit('P2P 연결 실패 (다른 네트워크에서 시도해 주세요)');else drop(to)}};return pc}
 // 방장
-async function offer(id){const pc=mkPc(id),p=peers[id]={pc,ch:null};if(!stream){stream=g.canvas.captureStream(60);AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume();stream.addTrack(tap(AC).stream.getAudioTracks()[0])}
- stream.getTracks().forEach(t=>pc.addTrack(t,stream));const c=p.c=pc.createDataChannel('in');
- c.onmessage=e=>{const d=JSON.parse(e.data);if(d.ch!=null&&C[d.ch])p.ch=d.ch;const n=NETK[SLOT[id]];if(n&&d.k){n.keys[d.k]=d.v?1:0}if(n&&d.clear)n.keys={}};
- c.onopen=()=>{msg(`접속 ${Object.values(peers).filter(x=>x.ch!=null).length+1}/${max}명`);if(playing)NETK[SLOT[id]]={keys:{},pk:{l:0,r:0}}};
+async function offer(id){const pc=mkPc(id),p=peers[id]={pc,ch:null};const c=p.c=pc.createDataChannel('in');
+ const count=()=>msg(`접속 ${Object.values(peers).filter(x=>x.c.readyState==='open').length+1}/${max}명`);
+ c.onmessage=e=>{const d=JSON.parse(e.data);if(Number.isInteger(d.ch)&&C[d.ch])p.ch=d.ch;else if(d.again)go();else if(d.f!=null){d.s=p.s;put(d);send(d,id)}};
+ c.onopen=count;c.onclose=()=>drop(id);
  await pc.setLocalDescription(await pc.createOffer());tx({t:'sig',to:id,d:{sdp:pc.localDescription}})}
-function drop(id){if(!peers[id])return;peers[id].pc.close();delete peers[id];delete NETK[SLOT[id]];msg(id+'번 참가자가 나갔습니다')}
-function go(){if(!Object.keys(peers).length)return msg('참가자가 1명 이상 필요합니다');
- const rnd=()=>Math.floor(Math.random()*C.length),n=max===4?4:2;NETK={};
- for(let s=0;s<n;s++)pick[s]=C[rnd()];pick[0]=C[+q('#nch').value];
- for(const id in peers){const s=n===2?1:SLOT[id];if(peers[id].ch!=null)pick[s]=C[peers[id].ch];NETK[s]={keys:{},pk:{l:0,r:0}}}
- if(n===2)SLOT[1]=1;MODE=n===4?'bot2':'bot';playing=true;box.style.display='none';$('modeSel').style.display='none';start()}
+function send(d,skip){const t=JSON.stringify(d);if(me)return dc&&dc.readyState==='open'&&dc.send(t);for(const i in peers){const c=peers[i].c;if(+i!==skip&&c.readyState==='open')c.send(t)}}
+function drop(id){const p=peers[id];if(!p)return;delete peers[id];p.pc.close();if(playing&&p.s!=null){gone[p.s]=1;send({gone:p.s})}msg(id+'번 참가자가 나갔습니다')}
+function go(){const ids=Object.keys(peers).filter(i=>peers[i].c.readyState==='open');if(!ids.length)return msg('참가자가 1명 이상 필요합니다');
+ const rnd=()=>Math.floor(Math.random()*C.length),n=max===4?4:2,ch=[...Array(n)].map(rnd),humans=[0];readPick();ch[0]=myCh;
+ for(const i of ids){const s=n===2?1:SLOT[i];peers[i].s=s;humans.push(s);if(peers[i].ch!=null)ch[s]=peers[i].ch}
+ const o={go:1,n,ch,humans,seed:Math.random()*2**31|0};for(const i of ids)peers[i].c.send(JSON.stringify({...o,you:peers[i].s}));begin({...o,you:0})}
+// ── 락스텝 ──
+const D=5,STEP=1/60,rand=Math.random;let myCh=0,F=0,sent=0,acc=0,inbox={},gone={},humans=[],pend=[],hist={},fix=null,seed=1;
+const seeded=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296};
+function begin(o){ME=o.you;humans=o.humans;seed=o.seed;F=0;sent=D;acc=0;inbox={};gone={};pend=[];hist={};fix=null;
+ NETK={};for(const s of humans){NETK[s]={keys:{},pk:{l:0,r:0}};for(let f=0;f<D;f++)(inbox[f]=inbox[f]||{})[s]=[]}
+ for(const k in keys)delete keys[k];MODE=o.n===4?'bot2':'bot';pick=o.ch.map(i=>C[i]);playing=ONLINE=true;box.style.display='none';$('modeSel').style.display='none';document.activeElement&&document.activeElement.blur();
+ freeze=0;ultFx=null;RNG=seeded;try{start()}finally{RNG=null}}
+const put=d=>(inbox[d.f]=inbox[d.f]||{})[d.s]=d.e;
+const state=()=>fs.map(f=>[f.x,f.y,f.vy,f.hp,f.ug]);
+const offline=frame;
+frame=function(dt){if(!ONLINE)return offline(dt);acc=Math.min(acc+dt,.2);
+ for(let n=0;n<4&&acc>=STEP;n++){
+  if(sent<=F+D){const d={f:sent++,s:ME,e:pend.splice(0)};put(d);send(d)}
+  const b=inbox[F]||{};if(humans.some(s=>!(s in b)&&!gone[s]))break;
+  for(const s of humans){const k=NETK[s].keys;if(!(s in b)){NETK[s].keys={};continue}for(const [c,v] of b[s])k[c]=v}
+  for(const k in keys)delete keys[k];
+  RNG=seeded;try{offline(STEP)}finally{RNG=null}
+  delete inbox[F];acc-=STEP;F++;
+  // 어긋남 보정: 0.5초마다 방장 상태와 비교
+  if(F%30===0){if(!me)send({sync:F,v:state()});else hist[F]=state()}
+  if(fix&&hist[fix.sync]){const a=hist[fix.sync];fix.v.forEach((v,i)=>v.forEach((x,j)=>{const diff=x-a[i][j];if(diff)fs[i][['x','y','vy','hp','ug'][j]]+=diff}));fix=null;hist={}}
+ }};
+// 그리기: 화면 고정 + 흔들림 없음 + 내 캐릭터 기준 UI
+camUpdate=()=>{const z=W/WW;return{z,vw:WW,x0:0,y0:H-H/z}};
+const draw0=draw;draw=function(){const r=window.RNG;window.RNG=null;const s=shake;shake=0;try{draw0()}finally{shake=s;window.RNG=r}};
+const hud0=hud;hud=function(){const a=fs,w=winner,m=MODE,me_=a[ME];
+ if(ONLINE){MODE='online';if(me_){fs=a.slice();fs.splice(ME,1);fs.unshift(me_);if(w)winner={c:w.c,team:w.team===me_.team?0:1}}}
+ g.save();if(matchMedia('(pointer:coarse)').matches){g.setTransform(1,0,0,1,0,0);g.beginPath();g.rect(0,0,1440,738);g.clip()}
+ try{hud0()}finally{g.restore();fs=a;winner=w;MODE=m}};
+const bgm0=playEndBgm;playEndBgm=win=>{const r=window.RNG;window.RNG=null;try{bgm0(ONLINE&&fs[ME]&&fs[ME].team===1?!win:win)}finally{window.RNG=r}};
+// 입력: 온라인 중에는 모든 조작을 네트워크로만 전달
+const key=v=>e=>{if(!ONLINE)return;e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
+ if(e.code==='Escape'){if(v&&confirm('방에서 나갈까요?'))quit();return}if(v&&e.code==='KeyR'&&S==='over')return again();if(e.code!=='KeyT')pend.push([e.code,v])};
+const again=()=>{if(S==='over')me?send({again:1}):go()};
+addEventListener('keydown',key(1),true);addEventListener('keyup',key(0),true);
+addEventListener('blur',()=>{if(ONLINE)for(const c in NETK[ME].keys)pend.push([c,0])});
 // 참가자
 function guestPc(){hostPc=mkPc(0);
- hostPc.ondatachannel=e=>{dc=e.channel;dc.onmessage=m=>window.NETBOX=JSON.parse(m.data);dc.onopen=sendChar;if(dc.readyState==='open')sendChar()};
- hostPc.ontrack=e=>{let v=q('video');if(v)return;v=document.createElement('video');v.autoplay=v.playsInline=true;v.srcObject=e.streams[0];
-  v.style.cssText='position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none';
-  v.onplaying=()=>{v.style.display='block';playing=true;document.activeElement&&document.activeElement.blur()};box.appendChild(v);
-  v.play().catch(()=>{v.muted=true;v.play();const b=document.createElement('button');b.className='b';b.textContent='🔊 소리 켜기';b.style.cssText='position:fixed;top:10px;right:10px;z-index:1';b.onclick=()=>{v.muted=false;v.play();b.remove()};box.appendChild(b)})}}
-const key=v=>e=>{if(me>0&&playing&&dc&&dc.readyState==='open'){e.preventDefault();if(!e.repeat)dc.send(JSON.stringify({k:e.code,v}))}};
-addEventListener('keydown',key(1),true);addEventListener('keyup',key(0),true);
-addEventListener('blur',()=>{if(me>0&&dc&&dc.readyState==='open')dc.send('{"clear":1}')});
+ hostPc.ondatachannel=e=>{dc=e.channel;dc.onmessage=m=>{const d=JSON.parse(m.data);if(d.go)begin(d);else if(d.f!=null)put(d);else if(d.sync)fix=d;else if(d.gone!=null)gone[d.gone]=1};
+  dc.onopen=sendChar;dc.onclose=()=>quit('방장과 연결이 끊겼습니다');if(dc.readyState==='open')sendChar()}}
+window.NETAGAIN=again;
 const back=toSel;toSel=function(){if(me>=0)return quit();back()};
 setInterval(()=>{if(me!==0||!playing||!window.boxes)return;const d=JSON.stringify(boxes());for(const i in peers){const c=peers[i].c;if(c&&c.readyState==='open')c.send(d)}},100);
 window.NET={open:menu};
