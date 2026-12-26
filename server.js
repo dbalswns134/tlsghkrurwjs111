@@ -1,7 +1,11 @@
 const http=require('http'),fs=require('fs'),path=require('path'),{WebSocketServer}=require('ws');
+const HOOK='<script>{const n=Math.random;window.RNG=null;Math.random=()=>(window.RNG||n)()}</script>';
 const srv=http.createServer((q,r)=>{const f={'/':'index.html','/net.js':'net.js','/touch.js':'touch.js'}[q.url.split('?')[0]];
 if(!f){r.writeHead(404);return r.end()}
-r.writeHead(200,{'Content-Type':(f.endsWith('js')?'text/javascript':'text/html')+'; charset=utf-8'});fs.createReadStream(path.join(__dirname,'public',f)).pipe(r)});
+r.writeHead(200,{'Content-Type':(f.endsWith('js')?'text/javascript':'text/html')+'; charset=utf-8'});const file=path.join(__dirname,'public',f);
+if(f!=='index.html')return fs.createReadStream(file).pipe(r);
+// 온라인 대전용: 게임 코드보다 먼저 난수를 바꿔 끼울 수 있게 함 (두 기기가 같은 난수를 쓰도록)
+r.end(fs.readFileSync(file,'utf8').replace('<script>',()=>HOOK+'<script>'))});
 const rooms=new Map(),send=(w,m)=>w&&w.readyState===1&&w.send(JSON.stringify(m));
 new WebSocketServer({server:srv,maxPayload:65536}).on('connection',ws=>{let room,code,id;ws.alive=true;ws.on('pong',()=>ws.alive=true);ws.on('error',()=>{});
 ws.on('message',b=>{let m;try{m=JSON.parse(b)}catch{return}if(!m)return;
