@@ -1,6 +1,9 @@
 // 화면 최대화 + 모바일 터치 조작 + 캐릭터 가림 방지
 (()=>{
-const touch=matchMedia('(pointer:coarse)').matches,el=(h,p=document.body)=>{const d=document.createElement('div');d.innerHTML=h;const e=d.firstChild;p.appendChild(e);return e};
+let touch=matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>1&&/iPad|Android|Macintosh|Linux|Mobi/.test(navigator.userAgent));window.TOUCH=touch;
+// 태블릿에 마우스·펜이 연결돼 PC로 잡혀도, 화면을 한 번 터치하면 조작 버튼 표시
+addEventListener('touchstart',()=>{touch=window.TOUCH=true},{once:true,capture:true});
+const el=(h,p=document.body)=>{const d=document.createElement('div');d.innerHTML=h;const e=d.firstChild;p.appendChild(e);return e};
 el(`<style>
 body.fight{overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.fight #fv{position:fixed;inset:0;z-index:50;background:#000;margin:0}
@@ -20,7 +23,7 @@ if($('comboPanel'))$('bar').appendChild($('comboPanel'));
 const held={},fire=(t,c)=>dispatchEvent(new KeyboardEvent(t,{code:c,cancelable:true}));
 function down(c){let h=held[c];if(h)clearTimeout(h.r);else{held[c]={t:performance.now()};fire('keydown',c)}}
 function up(c,wait=0){const h=held[c];if(!h)return;clearTimeout(h.r);h.r=setTimeout(()=>{delete held[c];fire('keyup',c)},Math.max(wait,80-(performance.now()-h.t)))}
-const UPBUF=250; // 위 입력을 뗀 뒤에도 유지하는 시간(ms). 클수록 위 콤보가 쉬움
+const UPBUF=120; // 위 입력을 뗀 뒤에도 유지하는 시간(ms). 클수록 위 콤보가 쉬움
 const rel=c=>up(c,c==='KeyW'?UPBUF:0),ctr=[];let stickOn=false;
 function ctl(label,size,pos,start,move,end){const e=el(`<div class="tc">${label}</div>`);e.style.cssText=`width:calc(var(--u)*${size});height:calc(var(--u)*${size});${pos.map(([k,v])=>`${k}:calc(var(--u)*${v} + env(safe-area-inset-${k},0px))`).join(';')}`;
  let id=null;e.onpointerdown=v=>{v.preventDefault();if(id!==null)return;id=v.pointerId;e.setPointerCapture(id);e.classList.add('on');start(v,e)};
@@ -28,13 +31,13 @@ function ctl(label,size,pos,start,move,end){const e=el(`<div class="tc">${label}
  e.onpointerup=e.onpointercancel=e.onlostpointercapture=v=>{if(v.pointerId!==id)return;id=null;e.classList.remove('on');end(e)};
  e.oncontextmenu=v=>v.preventDefault();ctr.push(e);return e}
 const stick=(v,e)=>{const r=e.getBoundingClientRect(),x=(v.clientX-r.x)/r.width*2-1,y=(v.clientY-r.y)/r.height*2-1;
- [['KeyA',x<-.3],['KeyD',x>.3],['KeyW',y<-.35],['KeyS',y>.6&&Math.abs(x)<.5]].forEach(([c,on])=>on?down(c):rel(c));
+ [['KeyA',x<-.3],['KeyD',x>.3],['KeyW',y<-.65&&-y>Math.abs(x)*1.2],['KeyS',y>.6&&Math.abs(x)<.5]].forEach(([c,on])=>on?down(c):rel(c));
  e.firstChild.style.transform=`translate(${Math.max(-1,Math.min(1,x))*100}%,${Math.max(-1,Math.min(1,y))*100}%)`};
 ctl('<i style="width:30%;height:30%;border-radius:50%;background:#4cf"></i>',34,[['left',4],['bottom',4]],(v,e)=>{stickOn=true;stick(v,e)},stick,e=>{stickOn=false;['KeyA','KeyD','KeyW','KeyS'].forEach(rel);e.firstChild.style.transform=''});
 // 평타: 살짝 늦게 입력해 위 방향이 늦어도 인정, 버튼을 위로 밀면 위평타
 let jt=0,y0=0;const jab=()=>{clearTimeout(jt);jt=0;down('KeyJ')};
 ctl('👊',24,[['right',2],['bottom',3]],v=>{y0=v.clientY;if(stickOn&&!held.KeyW)jt=setTimeout(jab,90);else jt=setTimeout(jab,50)},
- (v,e)=>{if(y0-v.clientY>e.offsetHeight*.25){down('KeyW');if(jt)jab()}},()=>{if(jt)jab();up('KeyJ');if(!stickOn)rel('KeyW')});
+ (v,e)=>{if(y0-v.clientY>e.offsetHeight*.45){down('KeyW');if(jt)jab()}},()=>{if(jt)jab();up('KeyJ');if(!stickOn)rel('KeyW')});
 const btn={};[['⏫',18,3,30,'Space'],['궁',14,24,40,'Semicolon'],['K',15,28,3,'KeyK'],['L',14,27,21,'KeyL'],['대시',12,45,3,'ShiftLeft']].forEach(([l,s,r,b,c])=>btn[c]=ctl(l,s,[['right',r],['bottom',b]],()=>down(c),null,()=>up(c)));
 addEventListener('pointerdown',()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}},true);
 // 화면 고정: 위치·크기가 게임 중에 바뀌지 않음

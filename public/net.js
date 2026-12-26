@@ -99,7 +99,7 @@ camUpdate=()=>{const z=W/WW;return{z,vw:WW,x0:0,y0:H-H/z}};
 const draw0=draw;draw=function(){const r=window.RNG;window.RNG=null;const s=shake;shake=0;try{draw0()}finally{shake=s;window.RNG=r}};
 const hud0=hud;hud=function(){const a=fs,w=winner,m=MODE,me_=a[ME];
  if(ONLINE){MODE='online';if(me_){fs=a.slice();fs.splice(ME,1);fs.unshift(me_);if(w)winner={c:w.c,team:w.team===me_.team?0:1}}}
- g.save();if(matchMedia('(pointer:coarse)').matches){g.setTransform(1,0,0,1,0,0);g.beginPath();g.rect(0,0,1440,738);g.clip()}
+ g.save();if(window.TOUCH){g.setTransform(1,0,0,1,0,0);g.beginPath();g.rect(0,0,1440,738);g.clip()}
  try{hud0();if(ONLINE){g.setTransform(1,0,0,1,0,0);g.fillStyle=ping>160?'#f66':'#9f9';g.font='18px sans-serif';g.textAlign='center';g.textBaseline='top';g.fillText(`핑 ${ping}ms · 입력지연 ${Math.round(D*1000/60)}ms`,720,66)}}finally{g.restore();fs=a;winner=w;MODE=m}};
 const bgm0=playEndBgm;playEndBgm=win=>{const r=window.RNG;window.RNG=null;try{bgm0(ONLINE&&fs[ME]&&fs[ME].team===1?!win:win)}finally{window.RNG=r}};
 // 입력: 온라인 중에는 모든 조작을 네트워크로만 전달

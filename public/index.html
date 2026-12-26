@@ -2277,7 +2277,7 @@ if(c.p==='seed'){const _gE=i.g&&!f._gp;f._gp=i.g;const _on=zn.some(z=>z.thorn&&z
 // 견착: 1초간 강제 유지(aimLock), 이후 풀숲 벗어나거나 피격 시 해제
 if(f.thHide){if(!(f.aimLock>0)&&(!_on||f.stun>0.15||f.hurt>0.2))f.thHide=0}
 else if(_gE&&_on&&!f.thHide&&f.y>=FY(f)-4&&!f.stun&&!f.lie&&!f.fall){if(f.aimCd>0){pop(f.x,f.y-50,'견착 쿨 '+f.aimCd.toFixed(1)+'초','#aaa')}else{f.thHide=1;f.aimLock=1;f.snipeN=0;pop(f.x,f.y-50,'견착','#3a8a4a');spark(f.x,f.y-16,'#3a8a4a',8);if(!(f.sthInvCd>0)){f.inv=Math.max(f.inv||0,1.5);f.sthInvCd=10;pop(f.x,f.y-62,'견착 무적 1.5초','#8f8')}}}}
-const sp=MOVE_SPD*(f.sl?.5:1)*(f.hs?1.35:1)*(f.guard?.4:1)*(f.rem&&f.rem.e=='a'?1.25:1)*(c.p=='suit'&&f.suit<=0?.8:1)*(c.p=='pride'?.75:1)*(1+.05*(f.lv|0))*(f.fl>0?1.35:1);
+const sp=MOVE_SPD*(f.sl?.5:1)*(f.hs?1.35:1)*(f.guard?.4:1)*(f.rem&&f.rem.e=='a'?1.25:1)*(c.p=='suit'&&f.suit<=0?.8:1)*(c.p=='pride'?.75:1)*(1+.05*(f.lv|0))*(f.fl>0?1.35:1)*(c.p==='pjm'?1.7:1);
 if(f.dash)f.vx=f.dvx;else if(c.p==='seed'&&(f.thHide||f.cloak))f.vx=0;/*견착: 이동불가, 방향전환은 face에서 처리*/else if(free&&!f.rt)f.vx=(Rr-L)*sp;else f.vx=0;
 const _jE=i.j&&!f._jp;f._jp=i.j;const _gr=f.y>=GY-1||f._onP>0;if(free&&_jE&&!_gr&&(f.jn|0)<2&&!f.lie&&!f.noUp&&!(f.fl>0)){f.vy=-340;f.jn=2;spark(f.x,f.y-4,'#cde',6);pop(f.x,f.y-50,'2단 점프','#9cf')}
 if(free&&i.j&&_gr&&f.vy>=0&&!f.lie&&!f.noUp){f.jn=1;f.vy=-367;/* 모든 캐릭터 점프 = 아카샤 기준 (초속 -367 / 중력 700 → 최고점 약 93~96, 도달 약 0.52초) */if(f.mud>0){f.mud=0;f.sl=Math.min(f.sl,.3);pop(f.x,f.y-40,'진흙 해제','#a85')}}
