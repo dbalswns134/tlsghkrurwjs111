@@ -4767,14 +4767,14 @@ const hook=DEF=>function(f,x,y,fc){if(f.c.n!==N)return DEF.apply(this,arguments)
  const t=performance.now()/1000,pp=Math.min(.999,Math.max(0,1-f.atk/(f.at0||.3))),U=window.ultFx!==undefined?window.ultFx:(typeof ultFx!='undefined'?ultFx:null),charge=U&&U.f===f;
  let fr;if(charge)fr=20+Math.min(3,Math.floor((1-U.t/1.2)*4));else if(f.ua>0)fr=f.ua/f.ua0>.9?23:24+(pp>.5?1:0);
  else if(f.gun>0)fr=f.gun>.18?26:f.gun>.09?27:28;else if(f.dash>0)fr=29+Math.floor(t*14)%2;
- else if(f.atk>0&&f.last===f.c.K)fr=29;else if(f.atk>0)fr=f.last===f.c.L?(pp<.1?31:pp<.2?32:pp<.82?33:34):(pp<.07?14:pp<.14?15:pp<.22?16:pp<.55?17:pp<.82?18:19);
+ else if(f.atk>0&&f.last===f.c.K)fr=29;else if(f.atk>0)fr=f.last===f.c.L&&!f.etB?(pp<.1?31:pp<.2?32:pp<.82?33:34):(pp<.07?14:pp<.14?15:pp<.22?16:pp<.55?17:pp<.82?18:19);
  else if(f.y<FY(f)-1)fr=9;else if(Math.abs(f.vx)>5&&!f.guard)fr=6+Math.floor(t*13)%8;else fr=Math.floor(t*6)%6;
  const dr=(im,a,dx)=>{g.save();g.translate(x,y);g.scale(fc,1);g.globalAlpha=a;g.imageSmoothingEnabled=false;g.drawImage(im,fr*208,0,208,128,-36+dx,-72,124.8,76.8);g.restore()};
  const kd=f.dash>0&&f.dd&&f.dd.diag,ft=performance.now()/1000,orbit=front=>{for(let h=0;h<2;h++)for(let i=0;i<11;i++){const u=i/11,a=ft*17+u*9+h*Math.PI,s=Math.sin(a);if((s>0)!==front)continue;draw1('tongue',x+Math.cos(a)*15,y-5-u*46+s*5,(ft*5+u+h*.5)%1,1,front?.3:.38,front?.9:.85,(front?1:-1)*(Math.PI/2+.25))}};if(kd){for(let j=3;j>0;j--)dr(s.b,.42-j*.09,-j*17);  if(ft-(f.etT||0)>.014){f.etT=ft;for(let i=0;i<2;i++)B.push({k:'trail',x:x-fc*(2+Math.random()*10),y:y-10-i*20-Math.random()*9,d:fc,sc:.28+Math.random()*.3,dur:.2+Math.random()*.12,t:ft})}  orbit(false)}
  if(f.atk>0&&pp<.45&&!(f.gun>0)&&!(f.dash>0))dr(s.i,.28,-11);dr(f.hurt>0?s.w:s.i,1,0);if(f.guard)dr(s.b,.4,0);if(kd)orbit(true);
- g.save();const tp=TIP[fr],W=p=>[x+fc*(p[0]-60)*.6,y+(p[1]-120)*.6],loop=v=>(t*v)%1,L=f.last===f.c.L&&f.atk>0,st=f.etS||(f.etS={hp:new Map()});
+ if(f.cd[1]>(f.etCd||0)+.5)f.etB=0;f.etCd=f.cd[1];g.save();const tp=TIP[fr],W=p=>[x+fc*(p[0]-60)*.6,y+(p[1]-120)*.6],loop=v=>(t*v)%1,L=!f.etB&&f.last===f.c.L&&f.atk>0,st=f.etS||(f.etS={hp:new Map()});
  if(f.gun>(st.gun||0))add('muzzle',x+fc*21,y-32,.1,fc,.6);st.gun=f.gun;
- (typeof fs!='undefined'?fs:[]).forEach(e=>{if(e.team===f.team)return;const h=st.hp.get(e);if(h-e.hp>3&&(f.atk>0||f.gun>0)){if(f.last===f.c.L&&f.atk>0){add('mark',e.x-fc*3,e.y-30,.34,fc,.95);freeze=Math.max(freeze,.1);shake=Math.max(shake,7)}else add('hit',e.x-fc*4,e.y-28,.16,1,.55)};st.hp.set(e,e.hp)});
+ (typeof fs!='undefined'?fs:[]).forEach(e=>{if(e.team===f.team)return;const h=st.hp.get(e);if(h-e.hp>3&&(f.atk>0||f.gun>0)){if(L){add('mark',e.x-fc*3,e.y-30,.34,fc,.95);freeze=Math.max(freeze,.1);shake=Math.max(shake,7)}else add('hit',e.x-fc*4,e.y-28,.16,1,.55)};st.hp.set(e,e.hp)});
  if(tp){const [tx,ty]=W(tp);
   if(charge){const p=1-U.t/1.2;
    for(let i=0;i<26;i++){const u=(p*2.3+rnd(i))%1,a=rnd(i+20)*6.283,r=(1-u*u*u)*(55+35*rnd(i+40))+5;draw1('shard',tx+Math.cos(a)*r,ty+Math.sin(a)*r*.75,0,1,.22+.4*u*(1-u)+.1,Math.min(1,u*4),Math.atan2(Math.sin(a)*.75,Math.cos(a))-Math.PI/2)}
@@ -4784,6 +4784,7 @@ const hook=DEF=>function(f,x,y,fc){if(f.c.n!==N)return DEF.apply(this,arguments)
  B=B.filter(b=>t-b.t<b.dur);B.forEach(b=>{const u=(t-b.t)/b.dur;if(b.k==='trail'){draw1('tongue',b.x-b.d*u*26,b.y-u*5,(u*2+b.sc)%1,1,b.sc*(1-u*.6),1-u*u,-b.d*Math.PI/2);return}b.k==='pierce'?pierce(b,u):draw1(b.k,b.x,b.y,u,b.d,b.sc,1,b.rot||0)});
  g.restore()};
 drawS=hook(drawS);
+const basic2=basic;basic=function(f,i){if(!f||!f.c||f.c.n!==N)return basic2.apply(this,arguments);const a=f.atk,b=f.bcd,r=basic2.apply(this,arguments);if(f.atk>a+1e-6||f.bcd>b+1e-6)f.etB=1;return r};
 window.etBurst=(o,d)=>add('pierce',o.x,o.y-28,.55,d,1);})();
 </script>
 <script src="net.js"></script>
