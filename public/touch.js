@@ -1,3 +1,4 @@
+/*touch.js*/
 // 화면 최대화 + 모바일 터치 조작 + 캐릭터 가림 방지
 (()=>{
 let touch=matchMedia('(any-pointer:coarse)').matches||navigator.maxTouchPoints>0||'ontouchstart' in window;window.TOUCH=touch;
@@ -61,3 +62,4 @@ setInterval(()=>{const on=S!=='sel',vw=innerWidth,vh=innerHeight,u=Math.min(vh,v
  if(!window.ONLINE&&S==='over'&&touch)document.body.classList.add('menu')},100);
 addEventListener('visibilitychange',()=>Object.keys(held).forEach(c=>up(c)));
 })();
+
