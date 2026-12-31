@@ -1,16 +1,19 @@
 // 게임 파일 제공 + 방 만들기/입장 중계 (추가 설치 없이 node server.js 로 실행)
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const FILES = { '/': 'index.html', '/index.html': 'index.html', '/net.js': 'net.js', '/touch.js': 'touch.js' };
+// 게임 파일은 public(또는 공개) 폴더에서 찾고, 없으면 server.js 옆에서 찾는다
+const find = name => ['public', '공개', '.'].map(d => path.join(__dirname, d, name)).find(p => fs.existsSync(p));
 const rooms = new Map(); // 방 번호 -> { max, peers: [방장, 참가자...] }
 
 const server = http.createServer((req, res) => {
   const name = FILES[req.url.split('?')[0]];
-  if (!name) { res.writeHead(404); return res.end('Not found'); }
+  const file = name && find(name);
+  if (!file) { res.writeHead(404); return res.end('Not found'); }
   res.writeHead(200, {
     'Content-Type': (name.endsWith('.js') ? 'text/javascript' : 'text/html') + '; charset=utf-8',
     'Cache-Control': 'no-cache'
   });
-  fs.createReadStream(path.join(__dirname, name)).pipe(res);
+  fs.createReadStream(file).pipe(res);
 });
 
 function frame(op, data) {
