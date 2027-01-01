@@ -69,13 +69,17 @@ function lobby(code){const cs=$('charSel');
 <div id="nmsg" style="color:#ffc857;margin:6px 0">${me?'방장이 시작하기를 기다리는 중':'참가자를 기다리는 중 (빈자리는 AI)'}</div></div>`;
  q('#nwrap').appendChild(cs);cs.style.display='block';$('rnd').style.display=$('backMode').style.display='none';
  q('#nx').onclick=()=>quit();if(!me){q('#ngo').onclick=go;const nf=q('#nfull');if(nf){nf.onclick=go;setInterval(()=>nf.disabled=Object.values(peers).filter(p=>p.c&&p.c.readyState==='open').length<3,300)}}showPick();clearInterval(pickTimer);pickTimer=setInterval(readPick,200);if(window.RANKED)rankLobby()}
-function showPick(){$('st').textContent=`내 캐릭터: ${C[myCh].n} (눌러서 바꾸기)`}
+function showPick(){$('st').textContent=`내 캐릭터: ${C[myCh].n} (눌러서 바꾸기)`;showSkins()}
+function showSkins(){const wrap=q('#nwrap');if(!wrap||!window.MS)return;let row=q('#nskin');if(!row){row=document.createElement('div');row.id='nskin';row.style.cssText='display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;margin:6px 0';q('#nmsg').after(row)}
+ row.innerHTML='';const n=C[myCh].n,list=n==='박진만'?[]:MS.list(n);if(list.length<2)return;row.append('내 스킨:');
+ for(const[k,t]of list){const b=document.createElement('button');b.className='b';b.textContent=t;b.style.outline=MS.skinOf(n)===k?'3px solid #ffc857':'none';b.onclick=()=>{MS.pick(n,k);sendChar();showSkins()};row.appendChild(b)}}
 // 선택창에서 강조된 카드를 내 캐릭터로 (시생 카드는 아래 버튼으로 박진만 전환)
 function readPick(){const cards=[...$('gr').children],i=cards.findIndex(c=>c.style.borderColor);if(i<0||playing)return;
  let n=C[i].n;if(n==='항도'&&cards[i].textContent.includes('박진만'))n='박진만';
  const k=C.findLastIndex(c=>c.n===n);if(k>=0&&k!==myCh){myCh=k;showPick();sendChar()}}
 const choose0=choose;choose=i=>{if(me<0)return choose0(i);readPick()};
-const sendChar=()=>{if(dc&&dc.readyState==='open')dc.send(JSON.stringify({ch:myCh}))};
+const mySkin=()=>C[myCh]&&window.MS?MS.skinOf(C[myCh].n):0;
+const sendChar=()=>{if(dc&&dc.readyState==='open')dc.send(JSON.stringify({ch:myCh,sk:mySkin()}))};
 async function signal(pc,d,to){if(d.c)return pc.addIceCandidate(d.c);await pc.setRemoteDescription(d.sdp);
  if(d.sdp.type==='offer'){await pc.setLocalDescription(await pc.createAnswer());tx({t:'sig',to,d:{sdp:pc.localDescription}})}}
 function mkPc(to){const pc=new RTCPeerConnection(ICE);pc.onicecandidate=e=>e.candidate&&tx({t:'sig',to,d:{c:e.candidate}});
@@ -83,7 +87,7 @@ function mkPc(to){const pc=new RTCPeerConnection(ICE);pc.onicecandidate=e=>e.can
 // 방장
 async function offer(id){const pc=mkPc(id),p=peers[id]={pc,ch:null};const c=p.c=pc.createDataChannel('in');
  const count=()=>msg(`접속 ${Object.values(peers).filter(x=>x.c.readyState==='open').length+1}/${max}명`);
- c.onmessage=e=>{const d=JSON.parse(e.data);if(Number.isInteger(d.ch)&&C[d.ch])p.ch=d.ch;else if(d.again){if(!window.RANKED)go()}else if(d.want){wantThem=true;tryRedo()}else if(d.pong!=null){p.rtt=[...(p.rtt||[]),performance.now()-d.pong].slice(-9)}else if(d.f!=null){d.s=p.s;put(d);send(d,id)}};
+ c.onmessage=e=>{const d=JSON.parse(e.data);if(Number.isInteger(d.ch)&&C[d.ch]){p.ch=d.ch;p.sk=[1,2,3].includes(d.sk)?d.sk:0}else if(d.again){if(!window.RANKED)go()}else if(d.want){wantThem=true;tryRedo()}else if(d.pong!=null){p.rtt=[...(p.rtt||[]),performance.now()-d.pong].slice(-9)}else if(d.f!=null){d.s=p.s;put(d);send(d,id)}};
  c.onopen=count;c.onclose=()=>drop(id);
  await pc.setLocalDescription(await pc.createOffer());tx({t:'sig',to:id,d:{sdp:pc.localDescription}})}
 function send(d,skip){const t=JSON.stringify(d);if(me)return dc&&dc.readyState==='open'&&dc.send(t);for(const i in peers){const c=peers[i].c;if(+i!==skip&&c.readyState==='open')c.send(t)}}
@@ -94,17 +98,18 @@ setInterval(()=>{if(me!==0)return;ping=Math.round(Math.max(0,...Object.values(pe
 function go(){if(starting)return;const ids=Object.keys(peers).filter(i=>peers[i].c.readyState==='open');if(!ids.length&&room!=='siege')return msg('참가자가 1명 이상 필요합니다');
  const rnd=RNDC,n=max===4?4:2,ch=[...Array(n)].map(rnd),humans=[0];readPick();ch[0]=myCh;
  const bots=room==='siege'?LOBBY.bots().slice(0,3-ids.length):[];bots.forEach((c,j)=>ch[ids.length+1+j]=c);
-  for(const i of ids){const s=room==='siege'?ids.indexOf(i)+1:n===2?1:SLOT[i];peers[i].s=s;humans.push(s);if(peers[i].ch!=null)ch[s]=peers[i].ch}
+  const sk=[mySkin()];
+  for(const i of ids){const s=room==='siege'?ids.indexOf(i)+1:n===2?1:SLOT[i];peers[i].s=s;humans.push(s);if(peers[i].ch!=null){ch[s]=peers[i].ch;sk[s]=peers[i].sk}}
  const one=ids.map(i=>rttOf(peers[i])/2).sort((x,y)=>y-x),far=one[0]||0;
  // 입력 지연 = 가장 먼 경로의 편도 지연 + 여유 2프레임 (모두 동일)
- const o={go:1,mode:room,size:1+ids.length+bots.length,n,ch,humans,seed:Math.random()*2**31|0,D:Math.max(4,Math.min(24,Math.ceil((far+(one[1]||0))/(1000/60))+2))};
+ const o={go:1,mode:room,size:1+ids.length+bots.length,n,ch,sk,humans,seed:Math.random()*2**31|0,D:Math.max(4,Math.min(24,Math.ceil((far+(one[1]||0))/(1000/60))+2))};
  starting=true;msg('지연 맞추는 중…');
  for(const i of ids){const p=peers[i],t=JSON.stringify({...o,you:p.s});setTimeout(()=>p.c.readyState==='open'&&p.c.send(t),far-rttOf(p)/2)}
  setTimeout(()=>{starting=false;begin({...o,you:0})},far)}
 // ── 락스텝 ──
 let D=5,ping=0,starting=false;const STEP=1/60,rand=Math.random;let myCh=0,F=0,sent=0,acc=0,inbox={},gone={},humans=[],pend=[],hist={},fix=null,seed=1;
 const seeded=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296};
-function begin(o){D=o.D;ME=o.you;humans=o.humans;seed=o.seed;F=0;sent=D;acc=0;inbox={};gone={};pend=[];hist={};fix=null;
+function begin(o){window.NETSKIN=o.sk||[];D=o.D;ME=o.you;humans=o.humans;seed=o.seed;F=0;sent=D;acc=0;inbox={};gone={};pend=[];hist={};fix=null;
  wantMe=wantThem=redo=false;if(waitBox){waitBox.remove();waitBox=null}NETK={};for(const s of humans){NETK[s]={keys:{},pk:{l:0,r:0}};for(let f=0;f<D;f++)(inbox[f]=inbox[f]||{})[s]=[]}
  for(const k in keys)delete keys[k];MODE=o.mode||(o.n===4?'bot2':'bot');if(o.mode==='siege')SG.setSize(o.size||4);pick=o.ch.map(i=>C[i]);playing=ONLINE=true;box.style.display='none';$('modeSel').style.display='none';document.activeElement&&document.activeElement.blur();
  freeze=0;ultFx=null;RNG=seeded;try{start()}finally{RNG=null}}
