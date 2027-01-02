@@ -6090,4 +6090,8 @@ setInterval(()=>{if(window.ONLINE)return;
 <script>/* 평타 뒤 위평 전진 */
 (()=>{const U0=upd;upd=function(f,o,i,dt){if(f.uct>0&&!(f.stun>0)){const ox=f.x,st=Math.min(dt,f.uct);f.x=cl(f.x+f.ucv*st/.06,14,WW-14);f.uct-=dt;rmWall(f,ox)}return U0.apply(this,arguments)}})();
 </script>
+<script>/* 카스케이드 자유 비행(바람+바람): 맞으면 비행이 풀리고 추락 */
+(()=>{const H0=hit0;hit0=function(a,b,d,s,bs){const fly=b&&b.fl>0,hp=b&&b.hp;const r=H0.apply(this,arguments);
+ if(fly&&b.hp<hp&&b.hp>0&&!b.guard){b.fl=0;b.fall=Math.max(b.fall||0,.3);b.vy=Math.max(b.vy||0,120);pop(b.x,b.y-56,'추락!','#f96')}return r}})();
+</script>
 </body></html>
