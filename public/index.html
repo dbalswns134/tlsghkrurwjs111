@@ -6094,4 +6094,62 @@ setInterval(()=>{if(window.ONLINE)return;
 (()=>{const H0=hit0;hit0=function(a,b,d,s,bs){const fly=b&&b.fl>0,hp=b&&b.hp;const r=H0.apply(this,arguments);
  if(fly&&b.hp<hp&&b.hp>0&&!b.guard){b.fl=0;b.fall=Math.max(b.fall||0,.3);b.vy=Math.max(b.vy||0,120);pop(b.x,b.y-56,'추락!','#f96')}return r}})();
 </script>
+<script>/* ===== 전투 배경음악 (WebAudio 자작곡: 대전·보스·공성) ===== */
+window.BGM=(()=>{
+const hz=n=>440*Math.pow(2,(n-69)/12);
+/* 어둡고 진지한 단조 곡. chords: 마디마다 [저음 근음, 현악 화음], lead: 16분음표 32칸(2마디), 0은 쉼 */
+const TRACKS={
+ battle:{bpm:96,chords:[[26,[50,53,57]],[22,[50,53,58]],[19,[50,55,58]],[21,[49,52,57]]],
+  lead:[[57,0,0,0,0,0,0,0,62,0,0,0,0,0,60,0, 58,0,0,0,0,0,0,0,53,0,0,0,0,0,0,0],[55,0,0,0,0,0,0,0,58,0,0,0,62,0,0,0, 61,0,0,0,0,0,0,0,57,0,0,0,0,0,0,0]]},
+ boss:{bpm:108,chords:[[24,[48,51,55]],[25,[49,53,56]],[24,[48,51,55]],[18,[48,54,57]]],
+  lead:[[60,0,0,0,0,0,61,0,60,0,0,0,55,0,0,0, 61,0,0,0,0,0,0,0,65,0,0,0,61,0,0,0],[63,0,0,0,0,0,62,0,60,0,0,0,0,0,0,0, 66,0,0,0,0,0,0,0,60,0,0,0,54,0,0,0]]},
+ siege:{bpm:84,chords:[[21,[45,48,52]],[17,[45,48,53]],[26,[45,50,53]],[16,[44,47,52]]],
+  lead:[[52,0,0,0,0,0,0,0,57,0,0,0,0,0,0,0, 53,0,0,0,0,0,0,0,57,0,0,0,0,0,0,0],[50,0,0,0,0,0,0,0,53,0,0,0,57,0,0,0, 56,0,0,0,0,0,0,0,52,0,0,0,0,0,0,0]]}};
+let noise=null;const dark=new WeakMap();
+function noiseBuf(c){if(noise&&noise.sampleRate===c.sampleRate)return noise;noise=c.createBuffer(1,c.sampleRate*.5,c.sampleRate);const d=noise.getChannelData(0);let s=1;for(let i=0;i<d.length;i++){s=(s*16807)%2147483647;d[i]=s/1073741824-1}return noise}
+/* 모든 음을 저역 필터에 통과시켜 먹먹하고 무겁게 */
+function low(c,out){let m=dark.get(out);if(!m){const a=c.createBiquadFilter(),b=c.createBiquadFilter();a.type=b.type='lowpass';a.frequency.value=1100;b.frequency.value=1600;a.connect(b);b.connect(out);m={a};dark.set(out,m)}return m.a}
+function tone(c,out,type,f,t,len,vol,f2,att){const o=c.createOscillator(),v=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+len);v.gain.setValueAtTime(.0001,t);v.gain.linearRampToValueAtTime(vol,t+(att||.01));v.gain.setValueAtTime(vol,t+Math.max(att||.01,att?len*.7:.01));v.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(v);v.connect(low(c,out));o.start(t);o.stop(t+len+.02)}
+function hit(c,out,t,len,vol,freq,type){const s=c.createBufferSource(),h=c.createBiquadFilter(),v=c.createGain();s.buffer=noiseBuf(c);h.type=type||'lowpass';h.frequency.value=freq;v.gain.setValueAtTime(vol,t);v.gain.exponentialRampToValueAtTime(.001,t+len);s.connect(h);h.connect(v);v.connect(out);s.start(t);s.stop(t+len+.02)}
+/* 큰북: 낮게 떨어지는 울림 + 가죽 소리 */
+function drum(c,out,t,vol){tone(c,out,'sine',92,t,.5,vol,34);hit(c,out,t,.22,vol*.5,260)}
+/* 긴박 구간: 저음 반복(오스티나토), 심장 박동, 불협 현, 큰북 몰아치기 */
+const FAST=1.2;
+function rush(c,out,k,n,t,d){const tr=TRACKS[k],i=n%16,bar=Math.floor(n/16),[root,ch]=tr.chords[bar%4];
+ tone(c,out,'sawtooth',hz(root+12+((i%8===6)?1:0)),t,d*.85,i%4===0?.2:.12);
+ if(i%8===0)drum(c,out,t,.6);if(i%8===2)drum(c,out,t,.35);
+ if(i===0){tone(c,out,'sawtooth',hz(ch[0]+13),t,d*16,.04,0,d*8);if(bar%2===0)tone(c,out,'sawtooth',hz(root+24),t,d*30,.05,hz(root+25),d*12)}
+ if(bar%4===3&&i>=8)drum(c,out,t,.2+(i-8)*.06)}
+function step(c,out,k,n,t,hot){const tr=TRACKS[k],d=60/tr.bpm/4/(hot?FAST:1);if(hot)rush(c,out,k,n,t,d);const i=n%16,bar=Math.floor(n/16),[root,ch]=tr.chords[bar%4],sec=Math.floor(bar/8)%4;
+ /* 지속 저음과 느린 현악 */
+ if(i===0){tone(c,out,'sawtooth',hz(root+12),t,d*17,.11,0,d*3);tone(c,out,'sine',hz(root+12),t,d*17,.22,0,d*2);
+  for(const m of ch){tone(c,out,'sawtooth',hz(m),t,d*17,.035,0,d*6);tone(c,out,'sawtooth',hz(m)*1.004,t,d*17,.03,0,d*6)}}
+ if(i===0)drum(c,out,t,.75);if(i===10&&k!=='siege')drum(c,out,t,.4);if(k==='siege'&&(i===6||i===8||i===14))drum(c,out,t,.38);
+ if(k==='boss'&&(i===3||i===11))drum(c,out,t,.3);
+ /* 낮은 현의 8분음 움직임 */
+ if(sec>0&&i%2===0)tone(c,out,'sawtooth',hz(root+24+[0,0,7,0,3,0,7,1][i>>1]),t,d*1.6,.06);
+ /* 호른풍의 낮고 긴 선율 */
+ if(sec!==2){const m=tr.lead[(bar>>1)%2][n%32];if(m){tone(c,out,'sawtooth',hz(m),t,d*7,.085,0,d*1.5);tone(c,out,'triangle',hz(m-12),t,d*7,.12,0,d*1.5)}}
+ /* 먼 종소리 */
+ if(i===0&&bar%4===0){tone(c,out,'sine',hz(root+36),t,d*24,.1);tone(c,out,'sine',hz(root+36)*2.76,t,d*10,.025)}}
+const VOL=[.14,.07,0],NAME=['♪ 음악 켬','♪ 음악 작게','♪ 음악 끔'];
+let mode=0;try{mode=+localStorage.getItem('shinhwa_bgm')||0}catch(e){}
+let ac=null,master=null,cur=null,n=0,next=0,hot=false,lastT=0;
+/* 누구든 체력 절반 이하, 또는 남은 시간 20초 이하 (공성전은 아군·보석) */
+const danger=()=>(time>0&&time<=20)||fs.some(f=>f&&f.c&&!f.mob&&f.c.hp>0&&f.hp<=f.c.hp*.5)||(MODE==='siege'&&fs.some(f=>f.jewel&&f.hp<=f.c.hp*.5));
+const unlock=()=>{try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=0;const cp=ac.createDynamicsCompressor();master.connect(cp);cp.connect(ac.destination)}if(ac.state==='suspended')ac.resume()}catch(e){}};
+addEventListener('pointerdown',unlock,true);addEventListener('keydown',unlock,true);
+const btn=document.createElement('button');btn.style.cssText='position:fixed;right:8px;top:27%;z-index:10003;display:none;padding:5px 9px;border-radius:6px;border:1px solid #fff6;background:#0009;font:bold 12px sans-serif;cursor:pointer';
+btn.onclick=()=>{btn.blur();mode=(mode+1)%3;try{localStorage.setItem('shinhwa_bgm',mode)}catch(e){}tick()};document.body.appendChild(btn);
+function tick(){const on=S==='fight'&&!window.TIERSIM&&!COMBO_SEARCH.on;btn.style.display=S!=='sel'?'block':'none';btn.textContent=NAME[mode];
+ if(!ac||ac.state!=='running')return;const want=on&&mode<2&&!document.hidden?(MODE==='boss'?'boss':MODE==='siege'?'siege':'battle'):null;
+ if(T<lastT||!on)hot=false;lastT=T;
+ if(want!==cur){cur=want;if(want){n=0;next=ac.currentTime+.08}}
+ if(cur&&!hot&&ready<=0&&danger()){hot=true;n=Math.ceil(n/16)*16;next=Math.max(next,ac.currentTime+.05);tone(ac,master,'sawtooth',55,next,1.1,.22,165,.7);drum(ac,master,next+1.05,.95);hit(ac,master,next+1.05,.9,.3,500);next+=1.05}
+ master.gain.setTargetAtTime(want?VOL[mode]:0,ac.currentTime,.12);
+ if(!cur)return;if(next<ac.currentTime)next=ac.currentTime+.05;
+ while(next<ac.currentTime+.35){step(ac,master,cur,n,next,hot);next+=60/TRACKS[cur].bpm/4/(hot?FAST:1);n++}}
+setInterval(tick,60);
+return{step,TRACKS,get playing(){return cur},get hot(){return hot},get state(){return ac&&ac.state}}})();
+</script>
 </body></html>
