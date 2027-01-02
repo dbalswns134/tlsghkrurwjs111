@@ -2403,7 +2403,7 @@ if((free||(f.dwin>0&&!(f.stun>0)&&!(f.lie>0)&&!(f.fall>0)))&&i.sh&&(!f.dcd||f.dw
 if(c.p==='record'&&i.u){f.inv=.35;spark(f.x,f.y-16,c.col[2],10);f.y=Math.max(60,f.y-150);f.vy=-40;spark(f.x,f.y-16,c.col[2],10);pop(f.x,f.y-50,'상승 순간이동',c.col[2])}else if(c.k=='r'){f.inv=.35;spark(f.x,f.y-16,c.col[2],10);f.x=cl(f.x+dir*135,14,WW-14);spark(f.x,f.y-16,c.col[2],10)}else{f.dash=.2;f.dd=null;f.dvx=dir*506*(c.p=='pride'?.75:1)}}
 if(f.fl>0){f.fl-=dt;if(free){if(i.j||i.u)f.fh=Math.min(140,(f.fh||46)+170*dt);if(i.g)f.fh=Math.max(12,(f.fh||46)-170*dt)}f.vy=(GY-(f.fh||46)-f.y)*8}else if(f.dash>0&&f.dd&&f.dd.mv==='L'){f.vy=0;/*기병돌진: 공중 직진*/}else f.vy+=700*dt;const _ox=f.x;f.x+=(f.vx+f.kx+(f.dfT>0?f.dfV:0))*dt;const _py=f.y;f.y+=f.vy*dt;thPlat(f,_py,i);f.kx*=Math.pow(.02,dt);if(f.y>=GY){f.y=GY;f.vy=0;f.jn=0;f.noUp=0;f.elUp=0;f.airStr=0;if(f.cmbLim!=null&&f.jt<=0)f.cmbLim=null}
 // 벽 끝 살짝 튕김
-if(!f.mob&&(f.x<=14||f.x>=WW-14)&&Math.abs(f.kx)>=250&&(f.x<=14?f.kx<0:f.kx>0)&&(f.stun>0||f.fall>0)){f.inv=Math.max(f.inv,1);pop(f.x,f.y-52,'벽 반동 · 무적','#8cf')}
+if(!f.mob&&(f.x<=14||f.x>=WW-14)&&(f.x<=14?f.kx<0:f.kx>0)&&(f.stun>0||f.fall>0||f.hurt>0)){f.inv=Math.max(f.inv,1);pop(f.x,f.y-52,'벽 반동 · 무적','#8cf')}
 if(f.x<=14){f.x=14;if(f.vx<0||f.kx<0){f.vx=Math.abs(f.vx)*0.35;f.kx=Math.max(40,Math.abs(f.kx)*0.45)}}
 else if(f.x>=WW-14){f.x=WW-14;if(f.vx>0||f.kx>0){f.vx=-Math.abs(f.vx)*0.35;f.kx=-Math.max(40,Math.abs(f.kx)*0.45)}}
 else f.x=cl(f.x,14,WW-14);
